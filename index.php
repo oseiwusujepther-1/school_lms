@@ -22,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && $user['is_active'] && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
@@ -75,6 +77,7 @@ $pageTitle = 'Login';
         <?php endif; ?>
 
         <form method="POST" action="">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label class="required">Username</label>
                 <input type="text" name="username" required autofocus value="<?= sanitize($_POST['username'] ?? '') ?>">

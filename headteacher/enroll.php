@@ -33,21 +33,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->fetch()) {
             $error = 'Admission number already exists.';
         } else {
-            $age = calculateAge($dob);
-            $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
-
-            $stmt = $pdo->prepare("INSERT INTO learners
-                (admission_no, full_name, date_of_birth, age, sex, nhis_no, ghana_card_no, class_id, previous_school,
-                 mother_name, mother_occupation, mother_contact, father_name, father_occupation, father_contact,
-                 parents_resident, guardian_name, guardian_occupation, guardian_contact, passport_photo, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([
-                $admission, $name, $dob, $age, $sex, $nhis, $ghana, $classId, $prev,
-                $mother, $motherOcc, $motherContact, $father, $fatherOcc, $fatherContact,
-                $resident, $guardian, $guardOcc, $guardContact, $photo, $_SESSION['user_id']
-            ]);
-            flash('Pupil enrolled successfully. Admission No: ' . $admission);
-            redirect(APP_URL . '/headteacher/learners.php');
+            try {
+                $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
+                $age = calculateAge($dob);
+                $stmt = $pdo->prepare("INSERT INTO learners
+                    (admission_no, full_name, date_of_birth, age, sex, nhis_no, ghana_card_no, class_id, previous_school,
+                     mother_name, mother_occupation, mother_contact, father_name, father_occupation, father_contact,
+                     parents_resident, guardian_name, guardian_occupation, guardian_contact, passport_photo, created_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([
+                    $admission, $name, $dob, $age, $sex, $nhis, $ghana, $classId, $prev,
+                    $mother, $motherOcc, $motherContact, $father, $fatherOcc, $fatherContact,
+                    $resident, $guardian, $guardOcc, $guardContact, $photo, $_SESSION['user_id']
+                ]);
+                flash('Pupil enrolled successfully. Admission No: ' . $admission);
+                redirect(APP_URL . '/headteacher/learners.php');
+            } catch (RuntimeException $e) {
+                error_log('Learner enrollment failed: ' . $e->getMessage());
+                $error = 'The pupil could not be enrolled. Check the image and form details, then try again.';
+            }
         }
     }
 }
@@ -72,6 +76,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card enroll-card">
     <form method="POST" enctype="multipart/form-data">
+        <?= csrfField() ?>
         <h3>Pupil Information</h3>
         <div class="form-grid">
             <div class="form-group">

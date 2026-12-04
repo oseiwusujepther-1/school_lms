@@ -31,14 +31,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $newPassword = $_POST['new_password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if (strlen($newPassword) < 6) {
-        $error = 'Password must be at least 6 characters long.';
+    if (strlen($newPassword) < 12) {
+        $error = 'Password must be at least 12 characters long.';
     } elseif ($newPassword !== $confirmPassword) {
         $error = 'Passwords do not match.';
     } else {
         $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
-        $update = $pdo->prepare("UPDATE users SET password = ?, password_plain = ? WHERE id = ?");
-        $update->execute([$hashed, $newPassword, $target['id']]);
+        $update = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $update->execute([$hashed, $target['id']]);
         flash('Password reset successfully for ' . $target['full_name'] . ' (' . $target['username'] . ').');
         redirect(APP_URL . '/admin/teachers.php');
     }
@@ -65,14 +65,15 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <form method="POST" action="">
+        <?= csrfField() ?>
         <div class="form-group">
             <label class="required">New Password</label>
-            <input type="password" name="new_password" required minlength="6" autocomplete="off">
-            <div class="hint">Must be at least 6 characters long.</div>
+            <input type="password" name="new_password" required minlength="12" autocomplete="new-password">
+            <div class="hint">Must be at least 12 characters long.</div>
         </div>
         <div class="form-group">
             <label class="required">Confirm New Password</label>
-            <input type="password" name="confirm_password" required minlength="6" autocomplete="off">
+            <input type="password" name="confirm_password" required minlength="12" autocomplete="new-password">
         </div>
         <div class="btn-group">
             <button type="submit" class="btn btn-primary">Reset Password</button>

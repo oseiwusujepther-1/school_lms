@@ -10,7 +10,6 @@ CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    password_plain VARCHAR(255) DEFAULT NULL,
     role ENUM('admin', 'headteacher', 'teacher') NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(100),
@@ -172,5 +171,60 @@ CREATE TABLE scores (
     term_id INT NOT NULL,
     class_score DECIMAL(5,2) DEFAULT 0,
     exam_score DECIMAL(5,2) DEFAULT 0,
-    total_score
-...
+    total_score DECIMAL(6,2) DEFAULT 0,
+    grade VARCHAR(10),
+    remark VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_learner_subject_term (learner_id, subject_id, term_id),
+    FOREIGN KEY (learner_id) REFERENCES learners(id) ON DELETE CASCADE,
+    FOREIGN KEY (subject_id) REFERENCES subjects(id),
+    FOREIGN KEY (term_id) REFERENCES terms(id)
+);
+
+-- Teacher report cards and approval workflow
+CREATE TABLE report_submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    learner_id INT NOT NULL,
+    class_id INT NOT NULL,
+    teacher_id INT NOT NULL,
+    term_id INT NOT NULL,
+    grand_total DECIMAL(7,2) DEFAULT 0,
+    aggregate_number INT DEFAULT 0,
+    no_on_roll INT DEFAULT 0,
+    attendance_present INT DEFAULT 0,
+    attendance_total INT DEFAULT 0,
+    conduct VARCHAR(100),
+    interest VARCHAR(100),
+    promotion_status VARCHAR(50),
+    promotion_class_id INT DEFAULT NULL,
+    teacher_remark TEXT,
+    status ENUM('draft', 'submitted', 'approved', 'printed') NOT NULL DEFAULT 'draft',
+    position VARCHAR(20) DEFAULT NULL,
+    submitted_at DATETIME DEFAULT NULL,
+    approved_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_learner_teacher_term (learner_id, teacher_id, term_id),
+    KEY idx_reports_status_submitted (status, submitted_at),
+    FOREIGN KEY (learner_id) REFERENCES learners(id) ON DELETE CASCADE,
+    FOREIGN KEY (class_id) REFERENCES classes(id),
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id),
+    FOREIGN KEY (term_id) REFERENCES terms(id),
+    FOREIGN KEY (promotion_class_id) REFERENCES classes(id) ON DELETE SET NULL
+);
+
+-- School identity and contact details used on report cards
+CREATE TABLE school_settings (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    school_name VARCHAR(150) NOT NULL,
+    address VARCHAR(255) DEFAULT NULL,
+    gps VARCHAR(100) DEFAULT NULL,
+    emis_code VARCHAR(50) DEFAULT NULL,
+    telephone VARCHAR(50) DEFAULT NULL,
+    email VARCHAR(100) DEFAULT NULL,
+    headteacher_name VARCHAR(150) DEFAULT NULL,
+    academic_year VARCHAR(20) DEFAULT '2025/2026'
+);
+
+INSERT INTO school_settings (id, school_name, academic_year)
+VALUES (1, 'Essienimpong M/A Primary and KG School', '2025/2026');

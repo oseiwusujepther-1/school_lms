@@ -10,6 +10,6 @@
             <?php endif; ?>
         </div>
     </footer>
-    <script src="<?= APP_URL ?>/assets/js/app.js"></script>
+    <script src="<?= APP_URL ?>/js/app.js"></script>
 </body>
 </html>

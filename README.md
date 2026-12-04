@@ -1,49 +1,58 @@
-# school_lms
+# School LMS
 
-A welcoming digital classroom that brings course materials, assignments, and student work together—helping teachers stay organized and students stay on track.
+School LMS is a PHP and MySQL application for managing school users, classes, learner enrollment, attendance, and term reports.
 
-## The problem
+## Requirements
 
-Learning materials, assignment instructions, and submitted work can be spread across different channels, making it difficult for students to know what they need to do and for teachers to keep track of class work. This project proposes a shared learning management system where course activities and related materials can be organized together. The specific users, workflows, and requirements still need to be confirmed with the project stakeholders.
+- PHP 8.1 or later with PDO MySQL and Fileinfo enabled
+- MySQL 8.0 or a compatible MariaDB release
+- A web server configured to serve this project over HTTPS in production
 
-## Core features
+## Local setup
 
-The following are proposed priorities for the first increment; detailed requirements have not yet been added.
+1. Create the application database and import [`database.sql`](database.sql) with a setup account that can create tables. Create a separate runtime account with only the permissions the app needs to read and update its tables.
+2. Set these environment variables for the PHP process:
+   - `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`
+   - `APP_ENV=development`
+   - `APP_URL`, if the app is not served from the detected local URL
+3. Configure the web server's document root to this project and open `APP_URL` in a browser.
+4. Create the first administrator and headteacher accounts through a trusted, private provisioning process. Store passwords only as `password_hash()` hashes; do not use default credentials or expose a provisioning script over the web.
+5. Register teachers through the registration page, then approve their accounts from the administrator interface.
 
-1. **User accounts and roles** - distinguish students and teachers and provide access to their relevant learning activities.
-2. **Course materials** - let teachers organize learning materials by course and let students access them.
-3. **Assignments and submissions** - let teachers post assignments and students submit their work.
+Before entering reports, configure the school's academic terms and subjects in the `terms` and `subjects` tables; the application currently has no screens for managing those records.
 
-Later (out of scope for the initial increment): live video lessons, payment processing, and SMS notifications. Revisit these after the core requirements are agreed.
+For production, set `APP_ENV=production`, `APP_URL` to the canonical HTTPS URL, and non-empty database credentials. Keep secrets in the hosting environment, not in this repository. Back up the database and uploaded photos, restrict database privileges, and configure the web server to deny script execution in `assets/uploads` and access to `.git`, `.env*`, and `database.sql`. The included `.htaccess` applies to Apache when `AllowOverride` permits it (and uses `mod_rewrite` to block `.git`); Nginx deployments must configure equivalent restrictions in the server block.
 
-## External service and data
-
-- **External service:** None selected. The initial requirements should establish whether an external service is needed.
-- **Data:** The proposed features may require user accounts, course and enrollment information, learning materials, assignments, and student submissions. Confirm what is stored and who can access it during requirements elicitation.
-
-## Project contributor
-
-This project was completed by one contributor, who handled all project responsibilities.
-
-| Contributor | GitHub | Responsibilities |
-|-------------|--------|-------------------|
-| Repository owner | @oseiwusujepther-1 | Project management, development, testing, and documentation |
+The project has not yet been validated against a live MySQL server or production web-server configuration. Complete the deployment checks in the target environment before publishing.
 
 ## Process model
 
-Iterative and incremental, using Scrum-inspired three-week iterations. See [`docs/02-process-model/process-model.md`](docs/02-process-model/process-model.md) for the approach and requirements workflow.
+The project uses an **iterative and incremental process with Scrum-inspired three-week iterations**. It adapts Scrum practices for a solo contributor; it does not claim to follow the complete Scrum framework. Each iteration sets a goal, selects prioritized and understood backlog items, implements and tests them against acceptance criteria, and ends with a review and reflection. Incomplete work is recorded and reprioritized rather than treated as complete.
+
+Requirements are refined with stakeholder feedback: capture findings and unresolved questions, prioritize proposed work in the backlog, and define testable acceptance criteria before selecting items for an iteration. Update affected requirements and documentation when decisions change. The requirements remain drafts until validated with stakeholders.
+
+- [Process model and requirements workflow](docs/02-process-model/process-model.md)
+- [Requirements elicitation notes](docs/03-requirements/elicitation-notes.md)
+- [Feature requirements](docs/03-requirements/feature-requirements.md)
+- [Software requirements specification](docs/03-requirements/software-requirements-specification.md)
 
 ## Documentation
 
 The proposal, process-model, requirements, and UML documentation are in place. The UML diagrams are drafts and should be updated as requirements are validated.
 
-| Folder | Planned contents |
-|--------|------------------|
-| `docs/01-proposal` | Project proposal, problem statement, and initial requirements |
-| `docs/02-process-model` | Process model and justification |
-| `docs/03-requirements` | Software requirements specification, feature requirements, and elicitation notes |
-| `docs/04-uml` | UML diagrams |
-
-## How to run
-
-This repository currently contains project documentation only; no application is available to run. Setup and run instructions will be added when the first working increment is implemented.
+- `docs/01-proposal/`
+  - [proposal.md](docs/01-proposal/proposal.md)
+- `docs/02-process-model/`
+  - [process-model.md](docs/02-process-model/process-model.md)
+- `docs/03-requirements/`
+  - [elicitation-notes.md](docs/03-requirements/elicitation-notes.md)
+  - [feature-requirements.md](docs/03-requirements/feature-requirements.md)
+  - [software-requirements-specification.md](docs/03-requirements/software-requirements-specification.md)
+- `docs/04-uml/`
+  - [README.md](docs/04-uml/README.md)
+  - [domain-model.puml](docs/04-uml/domain-model.puml)
+  - [domain-model.svg](docs/04-uml/domain-model.svg)
+  - [submission-sequence.puml](docs/04-uml/submission-sequence.puml)
+  - [submission-sequence.svg](docs/04-uml/submission-sequence.svg)
+  - [use-cases.puml](docs/04-uml/use-cases.puml)
+  - [use-cases.svg](docs/04-uml/use-cases.svg)

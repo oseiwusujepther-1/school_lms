@@ -13,9 +13,9 @@ $pendingReports = $pdo->query("SELECT COUNT(*) FROM report_submissions WHERE sta
 $recentTeachers = $pdo->query("SELECT t.*, u.username FROM teachers t JOIN users u ON t.user_id = u.id ORDER BY t.created_at DESC LIMIT 5")->fetchAll();
 $recentLearners = $pdo->query("SELECT l.*, c.class_name FROM learners l LEFT JOIN classes c ON l.class_id = c.id ORDER BY l.created_at DESC LIMIT 5")->fetchAll();
 
-// Staff login credentials: headteacher + all teachers (username & password for admin reference)
+// Staff accounts for admin reference. Passwords are never displayed.
 $credentials = $pdo->query("
-    SELECT u.id AS user_id, u.username, u.password_plain, u.role, u.full_name AS user_full_name,
+    SELECT u.id AS user_id, u.username, u.role, u.full_name AS user_full_name,
            t.staff_id, t.is_approved, t.class_taught
     FROM users u
     LEFT JOIN teachers t ON t.user_id = u.id
@@ -91,8 +91,8 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="card">
-        <h3>Staff Login Credentials</h3>
-        <p class="hint" style="margin-bottom:1rem;">Usernames and passwords for the headteacher and every registered teacher (visible to the admin only).</p>
+        <h3>Staff Accounts</h3>
+        <p class="hint" style="margin-bottom:1rem;">Passwords are stored as secure hashes and are never displayed.</p>
         <div class="table-responsive" style="overflow-x:auto;">
             <table class="data-table" style="font-size:0.85rem;">
                 <thead>
@@ -100,7 +100,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <th>Role</th>
                         <th>Name</th>
                         <th>Username</th>
-                        <th>Password</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -111,7 +111,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <td><?= sanitize(ucfirst($c['role'])) ?></td>
                         <td><?= sanitize($c['user_full_name']) ?></td>
                         <td><?= sanitize($c['username']) ?></td>
-                        <td><?= sanitize($c['password_plain'] ?? '-') ?></td>
+                        <td><?= $c['role'] === 'teacher' ? ($c['is_approved'] ? 'Approved' : 'Pending') : 'Active' ?></td>
                     </tr>
                 <?php endforeach; endif; ?>
                 </tbody>

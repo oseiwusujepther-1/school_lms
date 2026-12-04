@@ -1,0 +1,5 @@
+.env
+.env.*
+!.env.example
+/assets/uploads/photos/*
+/assets/uploads/logos/*

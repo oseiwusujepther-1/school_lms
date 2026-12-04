@@ -5,8 +5,8 @@ $pageTitle = 'Teachers Management';
 $pdo = getDB();
 
 // Approve / Deactivate actions
-if (isset($_GET['approve'])) {
-    $id = (int)$_GET['approve'];
+if (isset($_POST['approve'])) {
+    $id = (int)$_POST['approve'];
     $stmt = $pdo->prepare("UPDATE teachers SET is_approved = 1 WHERE id = ?");
     $stmt->execute([$id]);
     // Activate user
@@ -15,8 +15,8 @@ if (isset($_GET['approve'])) {
     flash('Teacher approved successfully.');
     redirect(APP_URL . '/admin/teachers.php');
 }
-if (isset($_GET['deactivate'])) {
-    $id = (int)$_GET['deactivate'];
+if (isset($_POST['deactivate'])) {
+    $id = (int)$_POST['deactivate'];
     $stmt = $pdo->prepare("UPDATE teachers SET is_approved = 0 WHERE id = ?");
     $stmt->execute([$id]);
     $stmt2 = $pdo->prepare("UPDATE users u JOIN teachers t ON u.id = t.user_id SET u.is_active = 0 WHERE t.id = ?");
@@ -24,14 +24,19 @@ if (isset($_GET['deactivate'])) {
     flash('Teacher deactivated.', 'info');
     redirect(APP_URL . '/admin/teachers.php');
 }
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['delete'])) {
+    $id = (int)$_POST['delete'];
     $stmt = $pdo->prepare("SELECT user_id FROM teachers WHERE id = ?");
     $stmt->execute([$id]);
     $t = $stmt->fetch();
     if ($t) {
+        $reportCount = $pdo->prepare("SELECT COUNT(*) FROM report_submissions WHERE teacher_id = ?");
+        $reportCount->execute([$id]);
+        if ((int)$reportCount->fetchColumn() > 0) {
+            flash('This teacher has report records and cannot be deleted. Deactivate the account instead.', 'error');
+            redirect(APP_URL . '/admin/teachers.php');
+        }
         $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$t['user_id']]);
-        // teachers cascade deleted
     }
     flash('Teacher deleted.', 'info');
     redirect(APP_URL . '/admin/teachers.php');
@@ -98,9 +103,9 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
     <div class="btn-group">
         <?php if (!$viewTeacher['is_approved']): ?>
-            <a href="?approve=<?= $viewTeacher['id'] ?>" class="btn btn-primary">Approve</a>
+            <form method="POST" style="display:inline;"><?= csrfField() ?><button type="submit" name="approve" value="<?= $viewTeacher['id'] ?>" class="btn btn-primary">Approve</button></form>
         <?php else: ?>
-            <a href="?deactivate=<?= $viewTeacher['id'] ?>" class="btn btn-danger">Deactivate</a>
+            <form method="POST" style="display:inline;" data-confirm="Deactivate this teacher?"><?= csrfField() ?><button type="submit" name="deactivate" value="<?= $viewTeacher['id'] ?>" class="btn btn-danger">Deactivate</button></form>
         <?php endif; ?>
         <a href="<?= APP_URL ?>/admin/teachers.php" class="btn btn-dark">Back to List</a>
     </div>
@@ -145,10 +150,10 @@ require_once __DIR__ . '/../includes/header.php';
                         <a href="?view=<?= $t['id'] ?>" class="btn btn-sm btn-secondary">View</a>
                         <a href="<?= APP_URL ?>/admin/edit_teacher.php?id=<?= $t['id'] ?>" class="btn btn-sm btn-primary">Edit</a>
                         <?php if (!$t['is_approved']): ?>
-                            <a href="?approve=<?= $t['id'] ?>" class="btn btn-sm btn-success">Approve</a>
+                            <form method="POST" style="display:inline;"><?= csrfField() ?><button type="submit" name="approve" value="<?= $t['id'] ?>" class="btn btn-sm btn-success">Approve</button></form>
                         <?php endif; ?>
                         <a href="<?= APP_URL ?>/admin/reset_password.php?teacher_id=<?= $t['id'] ?>" class="btn btn-sm btn-gold">Reset Pwd</a>
-                        <a href="?delete=<?= $t['id'] ?>" class="btn btn-sm btn-danger" data-confirm="Delete this teacher permanently?">Del</a>
+                        <form method="POST" style="display:inline;" data-confirm="Delete this teacher permanently?"><?= csrfField() ?><button type="submit" name="delete" value="<?= $t['id'] ?>" class="btn btn-sm btn-danger">Del</button></form>
                     </td>
                 </tr>
             <?php endforeach; endif; ?>

@@ -1,9 +1,10 @@
 <?php
 // Database configuration
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'school_lms');
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_USER', getenv('DB_USER') !== false ? getenv('DB_USER') : null);
+define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : null);
+define('DB_NAME', getenv('DB_NAME') ?: 'school_lms');
+define('APP_ENV', getenv('APP_ENV') ?: 'development');
 
 // App settings
 define('APP_NAME', 'School LMS');
@@ -27,10 +28,32 @@ function detectAppBasePath() {
     return '';
 }
 
-$scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $basePath = detectAppBasePath();
-define('APP_URL', $scheme . '://' . $host . $basePath);
+$configuredAppUrl = getenv('APP_URL');
+if ($configuredAppUrl === false || $configuredAppUrl === '') {
+    if (APP_ENV === 'production') {
+        error_log('APP_URL must be configured in production.');
+        http_response_code(500);
+        exit('Application configuration is incomplete.');
+    }
+
+    $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    if (!preg_match('/\A[a-z0-9.-]+(?::[0-9]{1,5})?\z/i', $host)) {
+        $host = 'localhost';
+    }
+    $configuredAppUrl = $scheme . '://' . $host . $basePath;
+}
+
+$parsedAppUrl = parse_url($configuredAppUrl);
+if ($parsedAppUrl === false || empty($parsedAppUrl['scheme']) || empty($parsedAppUrl['host']) ||
+    !in_array(strtolower($parsedAppUrl['scheme']), ['http', 'https'], true) ||
+    isset($parsedAppUrl['user']) || isset($parsedAppUrl['pass']) || isset($parsedAppUrl['query']) || isset($parsedAppUrl['fragment'])) {
+    error_log('APP_URL must be an absolute http or https URL without credentials, query, or fragment.');
+    http_response_code(500);
+    exit('Application configuration is incomplete.');
+}
+define('APP_URL', rtrim($configuredAppUrl, '/'));
 
 define('UPLOAD_PATH', __DIR__ . '/../assets/uploads/');
 define('PHOTO_PATH', UPLOAD_PATH . 'photos/');
@@ -38,13 +61,53 @@ define('LOGO_PATH', UPLOAD_PATH . 'logos/');
 
 // Session
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => $parsedAppUrl['path'] ?? '/',
+        'secure' => strtolower($parsedAppUrl['scheme']) === 'https',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
+}
+
+function csrfToken(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrfField(): string {
+    return '<input type="hidden" name="csrf_token" value="' .
+        htmlspecialchars(csrfToken(), ENT_QUOTES, 'UTF-8') . '">';
+}
+
+function verifyCsrfToken(): void {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    if (!is_string($submittedToken) || !is_string($sessionToken) ||
+        $sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+        http_response_code(403);
+        exit('This form expired or could not be verified. Reload the page and try again.');
+    }
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    verifyCsrfToken();
 }
 
 // Database connection with prepared statements support
 function getDB() {
     static $pdo = null;
     if ($pdo === null) {
+        if (DB_USER === null || DB_PASS === null || DB_USER === '' ||
+            (APP_ENV === 'production' && DB_PASS === '')) {
+            error_log('Database credentials are not configured securely.');
+            http_response_code(500);
+            exit('Application database configuration is incomplete.');
+        }
         try {
             $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4";
             $pdo = new PDO($dsn, DB_USER, DB_PASS, [
@@ -53,7 +116,9 @@ function getDB() {
                 PDO::ATTR_EMULATE_PREPARES => false
             ]);
         } catch (PDOException $e) {
-            die("Database connection failed: " . $e->getMessage());
+            error_log('Database connection failed: ' . $e->getMessage());
+            http_response_code(500);
+            exit('The application could not connect to its database.');
         }
     }
     return $pdo;
@@ -134,19 +199,36 @@ function getSecurityQuestions() {
 }
 
 function uploadFile($file, $subdir = 'photos') {
-    if (!isset($file) || $file['error'] !== UPLOAD_ERR_OK) return null;
-    $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-    if (!in_array($file['type'], $allowed)) return null;
-    if ($file['size'] > 5 * 1024 * 1024) return null; // 5MB max
-
-    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
-    $filename = uniqid('img_') . '.' . strtolower($ext);
-    $destDir = UPLOAD_PATH . $subdir . '/';
-    if (!is_dir($destDir)) mkdir($destDir, 0755, true);
-    $dest = $destDir . $filename;
-    if (move_uploaded_file($file['tmp_name'], $dest)) {
-        return $subdir . '/' . $filename;
+    if ($file === null || !is_array($file)) return null;
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    if (($file['error'] ?? null) !== UPLOAD_ERR_OK || empty($file['tmp_name']) ||
+        !is_uploaded_file($file['tmp_name'])) {
+        throw new RuntimeException('The image upload could not be completed.');
     }
-    return null;
+    if (($file['size'] ?? 0) <= 0 || $file['size'] > 5 * 1024 * 1024) {
+        throw new RuntimeException('Images must be no larger than 5 MB.');
+    }
+    if ($subdir !== 'photos') {
+        throw new InvalidArgumentException('Unsupported upload directory.');
+    }
+
+    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($file['tmp_name']);
+    $imageInfo = getimagesize($file['tmp_name']);
+    if (!isset($allowed[$mime]) || $imageInfo === false || $imageInfo['mime'] !== $mime) {
+        throw new RuntimeException('Upload a valid JPEG, PNG, or WebP image.');
+    }
+
+    $filename = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+    $destDir = UPLOAD_PATH . $subdir . '/';
+    if (!is_dir($destDir) && !mkdir($destDir, 0750, true) && !is_dir($destDir)) {
+        throw new RuntimeException('The image upload directory is unavailable.');
+    }
+    $dest = $destDir . $filename;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) {
+        throw new RuntimeException('The uploaded image could not be saved.');
+    }
+    return $subdir . '/' . $filename;
 }
 ?>

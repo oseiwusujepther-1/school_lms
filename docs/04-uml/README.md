@@ -10,7 +10,19 @@ These diagrams are draft models of the proposed School LMS scope. They are based
 | [Domain model](domain-model.puml) | Shows the conceptual relationships between users, courses, materials, assignments, and submissions. | FR-01–FR-06 |
 | [Submission sequence](submission-sequence.puml) | Shows the proposed success and failure flow when a student submits work. | FR-01, FR-05 |
 
-The `.puml` files use PlantUML source syntax. Open them with a PlantUML-compatible editor or renderer to view the diagrams. No rendering tool is configured in this repository.
+The diagrams below use an isometric visual style and render as local SVG images in GitHub-compatible Markdown viewers. The linked `.puml` files preserve the corresponding PlantUML source.
+
+### Use-case diagram
+
+![Isometric use-case diagram showing student and teacher actions within School LMS](use-cases.svg)
+
+### Domain model
+
+![Isometric domain model showing users, courses, materials, assignments, and submissions](domain-model.svg)
+
+### Submission sequence
+
+![Isometric submission sequence showing validation and success and failure outcomes](submission-sequence.svg)
 
 ## Modeling notes
 

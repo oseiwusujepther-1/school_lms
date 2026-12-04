@@ -50,34 +50,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->fetch()) {
             $error = 'Admission number already exists for another pupil.';
         } else {
-            $age = calculateAge($dob);
-            $photo = $learner['passport_photo']; // Keep existing photo by default
+            try {
+                $age = calculateAge($dob);
+                $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos') ?? $learner['passport_photo'];
+                $stmt = $pdo->prepare("UPDATE learners SET
+                    admission_no = ?, full_name = ?, date_of_birth = ?, age = ?, sex = ?,
+                    nhis_no = ?, ghana_card_no = ?, class_id = ?, previous_school = ?,
+                    mother_name = ?, mother_occupation = ?, mother_contact = ?,
+                    father_name = ?, father_occupation = ?, father_contact = ?,
+                    parents_resident = ?, guardian_name = ?, guardian_occupation = ?, guardian_contact = ?,
+                    passport_photo = ?
+                    WHERE id = ?");
+                $stmt->execute([
+                    $admission, $name, $dob, $age, $sex, $nhis, $ghana, $classId, $prev,
+                    $mother, $motherOcc, $motherContact, $father, $fatherOcc, $fatherContact,
+                    $resident, $guardian, $guardOcc, $guardContact, $photo, $learnerId
+                ]);
 
-            // Only upload if a new file was provided
-            if (isset($_FILES['passport_photo']) && $_FILES['passport_photo']['error'] === UPLOAD_ERR_OK) {
-                $newPhoto = uploadFile($_FILES['passport_photo'], 'photos');
-                if ($newPhoto) $photo = $newPhoto;
+                flash('Pupil updated successfully.');
+                $redirectUrl = ($_SESSION['role'] ?? '') === 'admin'
+                    ? APP_URL . '/admin/learners.php'
+                    : APP_URL . '/headteacher/learners.php';
+                redirect($redirectUrl);
+            } catch (RuntimeException $e) {
+                error_log('Learner update failed: ' . $e->getMessage());
+                $error = 'The pupil could not be updated. Check the image and form details, then try again.';
             }
-
-            $stmt = $pdo->prepare("UPDATE learners SET
-                admission_no = ?, full_name = ?, date_of_birth = ?, age = ?, sex = ?,
-                nhis_no = ?, ghana_card_no = ?, class_id = ?, previous_school = ?,
-                mother_name = ?, mother_occupation = ?, mother_contact = ?,
-                father_name = ?, father_occupation = ?, father_contact = ?,
-                parents_resident = ?, guardian_name = ?, guardian_occupation = ?, guardian_contact = ?,
-                passport_photo = ?
-                WHERE id = ?");
-            $stmt->execute([
-                $admission, $name, $dob, $age, $sex, $nhis, $ghana, $classId, $prev,
-                $mother, $motherOcc, $motherContact, $father, $fatherOcc, $fatherContact,
-                $resident, $guardian, $guardOcc, $guardContact, $photo, $learnerId
-            ]);
-
-            flash('Pupil updated successfully.');
-            $redirectUrl = ($_SESSION['role'] ?? '') === 'admin'
-                ? APP_URL . '/admin/learners.php'
-                : APP_URL . '/headteacher/learners.php';
-            redirect($redirectUrl);
         }
     }
 }
@@ -101,6 +99,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card">
     <form method="POST" enctype="multipart/form-data">
+        <?= csrfField() ?>
         <h3>Pupil Information</h3>
         <div class="form-grid">
             <div class="form-group">

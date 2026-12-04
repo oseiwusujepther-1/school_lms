@@ -23,10 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_username'])) {
         $stmt = $pdo->prepare("SELECT id, username, full_name, security_question, security_answer FROM users WHERE username = ? LIMIT 1");
         $stmt->execute([$username]);
         $user = $stmt->fetch();
-        if (!$user) {
-            $errors[] = 'No account found with that username.';
-        } elseif (empty($user['security_question']) || empty($user['security_answer'])) {
-            $errors[] = 'This account has no security question set. Please contact the administrator to reset your password.';
+        if (!$user || empty($user['security_question']) || empty($user['security_answer'])) {
+            $errors[] = 'If the account can be recovered, instructions will be shown on the next step. Contact the administrator if you cannot continue.';
         } else {
             // Store user id in session temporarily for this reset flow
             $_SESSION['reset_user_id'] = $user['id'];
@@ -55,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_reset'])) {
         if (!password_verify(strtolower($answer), $user['security_answer'])) {
             $errors[] = 'Your answer is incorrect.';
         }
-        if (strlen($newPassword) < 6) {
-            $errors[] = 'New password must be at least 6 characters long.';
+        if (strlen($newPassword) < 12) {
+            $errors[] = 'New password must be at least 12 characters long.';
         }
         if ($newPassword !== $confirmPassword) {
             $errors[] = 'New password and confirmation do not match.';
@@ -64,8 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_reset'])) {
 
         if (empty($errors)) {
             $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
-            $update = $pdo->prepare("UPDATE users SET password = ?, password_plain = ? WHERE id = ?");
-            $update->execute([$hashed, $newPassword, $user['id']]);
+            $update = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+            $update->execute([$hashed, $user['id']]);
             unset($_SESSION['reset_user_id']);
             $success = true;
             $resetUser = $user;
@@ -129,6 +127,7 @@ $pageTitle = 'Forgot Password';
                     <span>Account: <strong><?= sanitize($resetUser['full_name']) ?></strong> (<?= sanitize($resetUser['username']) ?>)</span>
                 </div>
                 <form method="POST" action="">
+                    <?= csrfField() ?>
                     <div class="form-group">
                         <label class="required">Security Question</label>
                         <input type="text" value="<?= sanitize($resetUser['security_question']) ?>" disabled style="background:#f5f5f5;">
@@ -139,11 +138,11 @@ $pageTitle = 'Forgot Password';
                     </div>
                     <div class="form-group">
                         <label class="required">New Password</label>
-                        <input type="password" name="new_password" required minlength="6" autocomplete="new-password">
+                        <input type="password" name="new_password" required minlength="12" autocomplete="new-password">
                     </div>
                     <div class="form-group">
                         <label class="required">Confirm New Password</label>
-                        <input type="password" name="confirm_password" required minlength="6" autocomplete="new-password">
+                        <input type="password" name="confirm_password" required minlength="12" autocomplete="new-password">
                     </div>
                     <button type="submit" name="submit_reset" class="btn btn-primary">Reset Password</button>
                 </form>
@@ -152,6 +151,7 @@ $pageTitle = 'Forgot Password';
                 </p>
             <?php else: ?>
                 <form method="POST" action="">
+                    <?= csrfField() ?>
                     <div class="form-group">
                         <label class="required">Username</label>
                         <input type="text" name="username" required autofocus value="<?= sanitize($_POST['username'] ?? '') ?>">

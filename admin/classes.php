@@ -37,18 +37,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_teacher'])) {
 }
 
 // Unassign
-if (isset($_GET['unassign'])) {
-    $id = (int)$_GET['unassign'];
+if (isset($_POST['unassign'])) {
+    $id = (int)$_POST['unassign'];
     $pdo->prepare("DELETE FROM class_teachers WHERE id = ?")->execute([$id]);
     flash('Assignment removed.', 'info');
     redirect(APP_URL . '/admin/classes.php');
 }
 
 // Delete class
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
-    $pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$id]);
-    flash('Class deleted.', 'info');
+if (isset($_POST['delete'])) {
+    $id = (int)$_POST['delete'];
+    try {
+        $pdo->prepare("DELETE FROM classes WHERE id = ?")->execute([$id]);
+        flash('Class deleted.', 'info');
+    } catch (PDOException $e) {
+        error_log('Class deletion failed: ' . $e->getMessage());
+        flash('This class cannot be deleted while it is linked to learners or reports.', 'error');
+    }
     redirect(APP_URL . '/admin/classes.php');
 }
 
@@ -71,6 +76,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="card">
         <h3>Add New Class</h3>
         <form method="POST">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label class="required">Class Name</label>
                 <input type="text" name="class_name" required placeholder="e.g. Basic 7">
@@ -86,6 +92,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="card">
         <h3>Assign Teacher to Class</h3>
         <form method="POST">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label class="required">Class</label>
                 <select name="class_id" required>
@@ -132,11 +139,11 @@ require_once __DIR__ . '/../includes/header.php';
                             <em style="color:#888;">None</em>
                         <?php else: foreach ($classTeachers as $ct): ?>
                             <span class="badge badge-info"><?= sanitize($ct['teacher_name']) ?></span>
-                            <a href="?unassign=<?= $ct['id'] ?>" style="color:red;font-size:0.8rem;" data-confirm="Remove this assignment?">×</a>
+                            <form method="POST" style="display:inline;" data-confirm="Remove this assignment?"><?= csrfField() ?><button type="submit" name="unassign" value="<?= $ct['id'] ?>" class="btn-link" aria-label="Remove teacher assignment">×</button></form>
                         <?php endforeach; endif; ?>
                     </td>
                     <td>
-                        <a href="?delete=<?= $c['id'] ?>" class="btn btn-sm btn-danger" data-confirm="Delete this class? Learners will be unassigned.">Delete</a>
+                        <form method="POST" style="display:inline;" data-confirm="Delete this class?"><?= csrfField() ?><button type="submit" name="delete" value="<?= $c['id'] ?>" class="btn btn-sm btn-danger">Delete</button></form>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -146,18 +153,18 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <section class="image-gallery" aria-label="School LMS images">
-    <img src="/assets/images/active_learners.jpg" alt="Active learners" />
-    <img src="/assets/images/admin_dashboard.jpg" alt="Admin dashboard" />
-    <img src="/assets/images/approved_report.jpg" alt="Approved report" />
-    <img src="/assets/images/classes.jpg" alt="Classes" />
-    <img src="/assets/images/draft_report.jpg" alt="Draft report" />
-    <img src="/assets/images/enroll_new_pupil.jpg" alt="Enroll new pupil" />
-    <img src="/assets/images/login_background.jpg" alt="Login background" />
-    <img src="/assets/images/pending_approval.jpg" alt="Pending approval" />
-    <img src="/assets/images/pending_reports.jpg" alt="Pending reports" />
-    <img src="/assets/images/report_submission_background.jpg" alt="Report submission background" />
-    <img src="/assets/images/school_settings.jpg" alt="School settings" />
-    <img src="/assets/images/teacher_register_background.jpg" alt="Teacher registration background" />
-    <img src="/assets/images/teachers_card.jpg" alt="Teachers card" />
+    <img src="<?= APP_URL ?>/assets/images/active_learners.jpg" alt="Active learners" />
+    <img src="<?= APP_URL ?>/assets/images/admin_dashboard.jpg" alt="Admin dashboard" />
+    <img src="<?= APP_URL ?>/assets/images/approved_report.jpg" alt="Approved report" />
+    <img src="<?= APP_URL ?>/assets/images/classes.jpg" alt="Classes" />
+    <img src="<?= APP_URL ?>/assets/images/draft_report.jpg" alt="Draft report" />
+    <img src="<?= APP_URL ?>/assets/images/enroll_new_pupil.jpg" alt="Enroll new pupil" />
+    <img src="<?= APP_URL ?>/assets/images/login_background.jpg" alt="Login background" />
+    <img src="<?= APP_URL ?>/assets/images/pending_approval.jpg" alt="Pending approval" />
+    <img src="<?= APP_URL ?>/assets/images/pending_reports.jpg" alt="Pending reports" />
+    <img src="<?= APP_URL ?>/assets/images/report_submission_background.jpg" alt="Report submission background" />
+    <img src="<?= APP_URL ?>/assets/images/school_settings.jpg" alt="School settings" />
+    <img src="<?= APP_URL ?>/assets/images/teacher_register_background.jpg" alt="Teacher registration background" />
+    <img src="<?= APP_URL ?>/assets/images/teachers_card.jpg" alt="Teachers card" />
 </section>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

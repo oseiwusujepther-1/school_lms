@@ -48,28 +48,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->fetch()) {
             $error = 'Staff ID already exists for another teacher.';
         } else {
-            $photo = $teacher['passport_photo'];
-            if (isset($_FILES['passport_photo']) && $_FILES['passport_photo']['error'] === UPLOAD_ERR_OK) {
-                $newPhoto = uploadFile($_FILES['passport_photo'], 'photos');
-                if ($newPhoto) $photo = $newPhoto;
+            try {
+                $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos') ?? $teacher['passport_photo'];
+                $stmt = $pdo->prepare("UPDATE teachers SET
+                    staff_id = ?, full_name = ?, date_of_birth = ?, sex = ?, marital_status = ?,
+                    current_rank = ?, license_number = ?, gps = ?, ssnit_no = ?, emis_code = ?,
+                    bank_name = ?, bank_account_number = ?, bank_branch = ?,
+                    email = ?, phone = ?, passport_photo = ?, class_taught = ?
+                    WHERE id = ?");
+                $stmt->execute([
+                    $staffId, $fullName, $dob, $sex, $marital,
+                    $rank, $license, $gps, $ssnit, $emis,
+                    $bank, $account, $branch,
+                    $email, $phone, $photo, $classTaught,
+                    $teacherId
+                ]);
+
+                flash('Teacher updated successfully.');
+                redirect(APP_URL . '/admin/teachers.php');
+            } catch (RuntimeException $e) {
+                error_log('Teacher update failed: ' . $e->getMessage());
+                $error = 'The teacher could not be updated. Check the image and form details, then try again.';
             }
-
-            $stmt = $pdo->prepare("UPDATE teachers SET
-                staff_id = ?, full_name = ?, date_of_birth = ?, sex = ?, marital_status = ?,
-                current_rank = ?, license_number = ?, gps = ?, ssnit_no = ?, emis_code = ?,
-                bank_name = ?, bank_account_number = ?, bank_branch = ?,
-                email = ?, phone = ?, passport_photo = ?, class_taught = ?
-                WHERE id = ?");
-            $stmt->execute([
-                $staffId, $fullName, $dob, $sex, $marital,
-                $rank, $license, $gps, $ssnit, $emis,
-                $bank, $account, $branch,
-                $email, $phone, $photo, $classTaught,
-                $teacherId
-            ]);
-
-            flash('Teacher updated successfully.');
-            redirect(APP_URL . '/admin/teachers.php');
         }
     }
 }
@@ -89,6 +89,7 @@ $classes = $pdo->query("SELECT id, class_name FROM classes ORDER BY id")->fetchA
 
 <div class="card">
     <form method="POST" enctype="multipart/form-data">
+        <?= csrfField() ?>
         <div class="form-grid">
             <div class="form-group">
                 <label class="required">Full Name</label>

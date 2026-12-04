@@ -5,8 +5,8 @@ $pageTitle = 'Learners';
 $pdo = getDB();
 
 // Handle delete
-if (isset($_GET['delete'])) {
-    $id = (int)$_GET['delete'];
+if (isset($_POST['delete'])) {
+    $id = (int)$_POST['delete'];
     $stmt = $pdo->prepare("UPDATE learners SET is_active = 0 WHERE id = ?");
     $stmt->execute([$id]);
     flash('Learner deactivated successfully.', 'info');
@@ -14,8 +14,8 @@ if (isset($_GET['delete'])) {
 }
 
 // Handle permanent delete
-if (isset($_GET['permanent_delete'])) {
-    $id = (int)$_GET['permanent_delete'];
+if (isset($_POST['permanent_delete'])) {
+    $id = (int)$_POST['permanent_delete'];
     // Delete scores and submissions first
     $pdo->prepare("DELETE FROM scores WHERE learner_id = ?")->execute([$id]);
     $pdo->prepare("DELETE FROM report_submissions WHERE learner_id = ?")->execute([$id]);
@@ -110,8 +110,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= sanitize($l['parents_resident'] ?? '-') ?></td>
                     <td>
                         <a href="<?= APP_URL ?>/headteacher/edit_learner.php?id=<?= $l['id'] ?>" class="btn btn-sm btn-secondary">Edit</a>
-                        <a href="?delete=<?= $l['id'] ?>" class="btn btn-sm btn-danger" data-confirm="Deactivate this learner?">Deactivate</a>
-                        <a href="?permanent_delete=<?= $l['id'] ?>" class="btn btn-sm btn-danger" data-confirm="Permanently delete this learner and all data?">Delete</a>
+                        <form method="POST" style="display:inline;" data-confirm="Deactivate this learner?"><?= csrfField() ?><button type="submit" name="delete" value="<?= $l['id'] ?>" class="btn btn-sm btn-danger">Deactivate</button></form>
+                        <form method="POST" style="display:inline;" data-confirm="Permanently delete this learner and all data?"><?= csrfField() ?><button type="submit" name="permanent_delete" value="<?= $l['id'] ?>" class="btn btn-sm btn-danger">Delete</button></form>
                     </td>
                 </tr>
             <?php endforeach; endif; ?>

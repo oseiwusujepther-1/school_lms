@@ -37,11 +37,11 @@ $currentRole = $_SESSION['role'] ?? '';
                 <li><a href="<?= APP_URL ?>/teacher/dashboard.php">Dashboard</a></li>
                 <li><a href="<?= APP_URL ?>/teacher/my_class.php">My Class</a></li>
                 <li><a href="<?= APP_URL ?>/teacher/report_card.php">Report Cards</a></li>
-<li><a href="<?= APP_URL ?>/teacher/submit_report.php">Submit Reports</a></li>
+                <li><a href="<?= APP_URL ?>/teacher/submit_report.php">Submit Reports</a></li>
             <?php endif; ?>
             <li class="nav-user">
                 <span><?= sanitize($currentUser) ?> (<?= sanitize(ucfirst($currentRole)) ?>)</span>
-                <?php if (in_array($currentRole, ['admin', 'headteacher'])): ?>
+                <?php if (in_array($currentRole, ['admin', 'headteacher', 'teacher'], true)): ?>
                 <a href="<?= APP_URL ?>/change_password.php" class="btn-change-password">Change Password</a>
                 <?php endif; ?>
                 <a href="<?= APP_URL ?>/security_question.php" class="btn-change-password">Security</a>

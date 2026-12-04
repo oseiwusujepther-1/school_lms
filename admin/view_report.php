@@ -17,7 +17,7 @@ $stmt->execute([$id]);
 $r = $stmt->fetch();
 if (!$r) {
     flash('Report not found.', 'error');
-    redirect(APP_URL . '/admin/reports.php');
+    redirect(APP_URL . '/admin/report.php');
 }
 
 // Get scores
@@ -58,7 +58,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="no-print" style="text-align:center;margin-bottom:1rem;">
     <button onclick="window.print()" class="btn btn-primary">Print Report Card</button>
-    <a href="<?= APP_URL ?>/admin/reports.php" class="btn btn-dark">Back</a>
+    <a href="<?= APP_URL ?>/admin/report.php" class="btn btn-dark">Back</a>
 </div>
 
 <div class="report-card">
