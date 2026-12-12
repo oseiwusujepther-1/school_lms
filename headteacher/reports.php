@@ -5,14 +5,14 @@ $pageTitle = 'Submitted Reports';
 $pdo = getDB();
 
 // Approve / mark printed
-if (isset($_GET['approve'])) {
-    $id = (int)$_GET['approve'];
+if (isset($_POST['approve'])) {
+    $id = (int)$_POST['approve'];
     $pdo->prepare("UPDATE report_submissions SET status = 'approved', approved_at = NOW() WHERE id = ?")->execute([$id]);
     flash('Report approved.');
     redirect(APP_URL . '/headteacher/reports.php');
 }
-if (isset($_GET['printed'])) {
-    $id = (int)$_GET['printed'];
+if (isset($_POST['printed'])) {
+    $id = (int)$_POST['printed'];
     $pdo->prepare("UPDATE report_submissions SET status = 'printed' WHERE id = ?")->execute([$id]);
     flash('Marked as printed.', 'info');
     redirect(APP_URL . '/headteacher/reports.php');
@@ -100,10 +100,10 @@ require_once __DIR__ . '/../includes/header.php';
                     <td>
                         <a href="<?= APP_URL ?>/admin/view_report.php?id=<?= $r['id'] ?>" class="btn btn-sm btn-secondary">View/Print</a>
                         <?php if ($r['status'] === 'submitted'): ?>
-                            <a href="?approve=<?= $r['id'] ?>" class="btn btn-sm btn-primary">Approve</a>
+                            <form method="POST" style="display:inline;"><?= csrfField() ?><button type="submit" name="approve" value="<?= $r['id'] ?>" class="btn btn-sm btn-primary">Approve</button></form>
                         <?php endif; ?>
                         <?php if ($r['status'] === 'approved'): ?>
-                            <a href="?printed=<?= $r['id'] ?>" class="btn btn-sm btn-dark">Mark Printed</a>
+                            <form method="POST" style="display:inline;"><?= csrfField() ?><button type="submit" name="printed" value="<?= $r['id'] ?>" class="btn btn-sm btn-dark">Mark Printed</button></form>
                         <?php endif; ?>
                     </td>
                 </tr>

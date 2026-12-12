@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
-requireRole(['admin', 'headteacher']);
+requireRole(['admin', 'headteacher', 'teacher']);
 $pageTitle = 'Change Password';
 $pdo = getDB();
 
@@ -23,8 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your current password is incorrect.';
     }
 
-    if (strlen($newPassword) < 6) {
-        $errors[] = 'New password must be at least 6 characters long.';
+    if (strlen($newPassword) < 12) {
+        $errors[] = 'New password must be at least 12 characters long.';
     }
 
     if ($newPassword !== $confirmPassword) {
@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
-        $update = $pdo->prepare("UPDATE users SET password = ?, password_plain = ? WHERE id = ?");
-        $update->execute([$hashed, $newPassword, $_SESSION['user_id']]);
+        $update = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $update->execute([$hashed, $_SESSION['user_id']]);
         flash('Your password has been changed successfully.');
         redirect(APP_URL . '/change_password.php');
     }
@@ -63,14 +63,15 @@ require_once __DIR__ . '/includes/header.php';
         Update your account password. You will need to use the new password the next time you log in.
     </p>
     <form method="POST" action="">
+        <?= csrfField() ?>
         <div class="form-group">
             <label class="required">Current Password</label>
             <input type="password" name="current_password" required autocomplete="current-password">
         </div>
         <div class="form-group">
             <label class="required">New Password</label>
-            <input type="password" name="new_password" required minlength="6" autocomplete="new-password">
-            <div class="hint">Must be at least 6 characters long.</div>
+            <input type="password" name="new_password" required minlength="12" autocomplete="new-password">
+            <div class="hint">Must be at least 12 characters long.</div>
         </div>
         <div class="form-group">
             <label class="required">Confirm New Password</label>
@@ -78,7 +79,7 @@ require_once __DIR__ . '/includes/header.php';
         </div>
         <div class="btn-group">
             <button type="submit" class="btn btn-primary">Change Password</button>
-            <a href="<?= APP_URL ?>/<?= ($_SESSION['role'] ?? '') === 'admin' ? 'admin' : 'headteacher' ?>/dashboard.php" class="btn btn-secondary">Cancel</a>
+            <a href="<?= APP_URL ?>/<?= sanitize($_SESSION['role']) ?>/dashboard.php" class="btn btn-secondary">Cancel</a>
         </div>
     </form>
 </div>

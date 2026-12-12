@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" viewBox="0 0 1100 760" role="img" aria-labelledby="title desc">
+  <title id="title">School LMS submission sequence</title>
+  <desc id="desc">Isometric sequence diagram showing assignment submission validation and authorized and unauthorized outcomes.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fbfdff"/><stop offset="1" stop-color="#e9f2f8"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="150%" height="160%"><feDropShadow dx="3" dy="7" stdDeviation="5" flood-color="#20384b" flood-opacity=".18"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#355e7c"/></marker>
+    <marker id="arrowBack" markerWidth="10" markerHeight="10" refX="2" refY="5" orient="auto"><path d="M10 0 0 5 10 10Z" fill="#568b72"/></marker>
+  </defs>
+  <rect width="1100" height="760" fill="url(#bg)"/>
+  <text x="55" y="55" font-family="Segoe UI,Arial" font-size="25" font-weight="700" fill="#24435c">Assignment submission · Isometric sequence</text>
+  <path d="M135 115 960 115 1000 145 1000 690 175 690 135 660Z" fill="#eff6fb" stroke="#a9c1d5" stroke-width="2"/>
+  <g filter="url(#shadow)" font-family="Segoe UI,Arial" text-anchor="middle">
+    <g transform="translate(230 130)"><path d="m0 0 15-12h185l-15 12Z" fill="#c8dff3"/><path d="M185 0 200-12v57l-15 12Z" fill="#426d91"/><rect width="185" height="57" rx="8" fill="#e1f0fc" stroke="#426d91" stroke-width="2"/><text x="92" y="36" font-size="17" font-weight="700" fill="#203d56">Student</text></g>
+    <g transform="translate(685 130)"><path d="m0 0 15-12h185l-15 12Z" fill="#c8e8d8"/><path d="M185 0 200-12v57l-15 12Z" fill="#34845c"/><rect width="185" height="57" rx="8" fill="#e1f5e9" stroke="#34845c" stroke-width="2"/><text x="92" y="36" font-size="17" font-weight="700" fill="#173d2b">School LMS</text></g>
+  </g>
+  <g stroke="#66839b" stroke-width="2" stroke-dasharray="8 8"><path d="M322 200 322 650"/><path d="M777 200 777 650"/></g>
+  <g stroke="#355e7c" stroke-width="3" fill="none" marker-end="url(#arrow)">
+    <path d="M322 245 777 245"/><path d="M777 307 822 307 822 344 777 344"/>
+    <path d="M777 490 822 490 822 527 777 527"/>
+  </g>
+  <g stroke="#568b72" stroke-width="3" fill="none" marker-end="url(#arrowBack)">
+    <path d="M777 390 322 390"/><path d="M777 570 322 570"/><path d="M777 610 322 610"/>
+  </g>
+  <g font-family="Segoe UI,Arial" font-size="15" fill="#294a64">
+    <text x="470" y="232">Submit work for an assignment</text>
+    <text x="605" y="298">Check course access and availability</text>
+    <text x="425" y="378">Show reason submission cannot proceed</text>
+    <text x="615" y="480">Validate and record submission</text>
+    <text x="470" y="558">Confirm successful submission</text>
+    <text x="460" y="598">Report failure; do not show success</text>
+  </g>
+  <g font-family="Segoe UI,Arial" font-size="14" fill="#294a64">
+    <path d="M282 270 845 270 875 292 875 422 312 422 282 400Z" fill="#fff6e6" fill-opacity=".72" stroke="#d7a544" stroke-width="2"/>
+    <text x="300" y="293" font-weight="700">alt · unauthorized or unavailable</text>
+    <path d="M282 440 845 440 875 462 875 650 312 650 282 628Z" fill="#edf8f1" fill-opacity=".7" stroke="#76a789" stroke-width="2"/>
+    <text x="300" y="463" font-weight="700">else · authorized and available</text>
+    <text x="300" y="638" font-size="13">If recording fails, report failure and do not show success.</text>
+  </g>
+  <g stroke="#a36b40" stroke-width="2" stroke-dasharray="7 6"><path d="M302 425 855 425"/><path d="M302 655 855 655"/></g>
+</svg>

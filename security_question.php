@@ -61,6 +61,7 @@ require_once __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <form method="POST" action="">
+        <?= csrfField() ?>
         <div class="form-group">
             <label class="required">Security Question</label>
             <select name="security_question" required>
@@ -72,7 +73,7 @@ require_once __DIR__ . '/includes/header.php';
         </div>
         <div class="form-group">
             <label class="required">Your Answer</label>
-            <input type="text" name="security_answer" required value="<?= sanitize($_POST['security_answer'] ?? '') ?>" autocomplete="off">
+            <input type="text" name="security_answer" required autocomplete="off">
             <div class="hint">Answer is case-insensitive. Choose something only you would know.</div>
         </div>
         <div class="btn-group">
@@ -83,4 +84,3 @@ require_once __DIR__ . '/includes/header.php';
 </div>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
-

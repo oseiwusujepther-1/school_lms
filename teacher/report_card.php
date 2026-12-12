@@ -19,6 +19,11 @@ $myClasses = $pdo->prepare(
 );
 $myClasses->execute([$teacherId]);
 $classes = $myClasses->fetchAll();
+$authorizedClassIds = array_map('intval', array_column($classes, 'id'));
+if ($classId && !in_array($classId, $authorizedClassIds, true)) {
+    http_response_code(403);
+    exit('You are not authorized to access this class.');
+}
 
 $terms    = $pdo->query("SELECT * FROM terms ORDER BY id")->fetchAll();
 $subjects = $pdo->query("SELECT * FROM subjects ORDER BY sort_order")->fetchAll();
@@ -58,10 +63,14 @@ if ($learnerId && $termId) {
         "SELECT l.*, c.class_name
          FROM learners l
          JOIN classes c ON l.class_id = c.id
-         WHERE l.id = ?"
+         WHERE l.id = ? AND l.class_id = ?"
     );
-    $stmt->execute([$learnerId]);
+    $stmt->execute([$learnerId, $classId]);
     $learner   = $stmt->fetch();
+    if (!$learner) {
+        http_response_code(404);
+        exit('Learner not found in the selected class.');
+    }
     $className = $learner['class_name'] ?? '';
 
     $scStmt = $pdo->prepare("SELECT * FROM scores WHERE learner_id = ? AND term_id = ?");
@@ -88,35 +97,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_scores'])) {
     $classId = (int)($_POST['class_id'] ?? 0);
 
     if ($learnerId && $termId) {
-        // Delete existing scores for this learner + term
-        $pdo->prepare("DELETE FROM scores WHERE learner_id = ? AND term_id = ?")->execute([$learnerId, $termId]);
+        if (in_array($existingReport['status'] ?? '', ['approved', 'printed'], true)) {
+            flash('Approved or printed reports cannot be edited. Contact an administrator if a correction is needed.', 'error');
+            redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+        }
+
+        if (empty($subjects)) {
+            flash('No subjects are configured. Contact an administrator before entering scores.', 'error');
+            redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+        }
+
+        $submittedScores = $_POST['subject'] ?? null;
+        $scoreRows = [];
+        $validationFailed = !is_array($submittedScores);
+        foreach ($subjects as $subject) {
+            $subjectId = (int)$subject['id'];
+            $data = $submittedScores[$subjectId] ?? null;
+            $classScore = is_array($data) ? ($data['class_score'] ?? null) : null;
+            $examScore = is_array($data) ? ($data['exam_score'] ?? null) : null;
+            if (!is_numeric($classScore) || !is_numeric($examScore)) {
+                $validationFailed = true;
+                break;
+            }
+            $clsScore = (float)$classScore;
+            $exmScore = (float)$examScore;
+            if (!is_finite($clsScore) || !is_finite($exmScore) ||
+                $clsScore < 0 || $clsScore > 50 || $exmScore < 0 || $exmScore > 50) {
+                $validationFailed = true;
+                break;
+            }
+            $scoreRows[] = [$subjectId, $clsScore, $exmScore];
+        }
+
+        if ($validationFailed) {
+            flash('Enter a class score and exam score from 0 to 50 for every subject.', 'error');
+            redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+        }
 
         $grandTotal = 0;
-        $allAggregates = [];
-
-        foreach ($_POST['subject'] ?? [] as $subjectId => $data) {
-            $clsScore = (float)($data['class_score'] ?? 0);
-            $exmScore = (float)($data['exam_score'] ?? 0);
+        $coreAggregates = [];
+        $otherAggregates = [];
+        $subjectCoreById = array_column($subjects, 'is_core', 'id');
+        foreach ($scoreRows as [$subjectId, $clsScore, $exmScore]) {
             $total = $clsScore + $exmScore;
             $grandTotal += $total;
 
-            // Get grade
             $gradeInfo = getGradeRemark($total);
-            $allAggregates[] = $gradeInfo['aggregate'];
-
-            $stmt = $pdo->prepare("INSERT INTO scores (learner_id, subject_id, term_id, class_score, exam_score, total_score, grade, remark)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$learnerId, $subjectId, $termId, $clsScore, $exmScore, $total, $gradeInfo['grade'], $gradeInfo['remark']]);
+            if ($subjectCoreById[$subjectId]) {
+                $coreAggregates[] = $gradeInfo['aggregate'];
+            } else {
+                $otherAggregates[] = $gradeInfo['aggregate'];
+            }
         }
 
-        // Calculate aggregate (4 core + 2 best other)
-        $coreAgg = array_slice($allAggregates, 0, 4);
-        $otherAgg = array_slice($allAggregates, 4);
-        sort($otherAgg);
-        $bestOther = array_slice($otherAgg, 0, 2);
-        $aggregateNumber = array_sum($coreAgg) + array_sum($bestOther);
+        sort($coreAggregates);
+        sort($otherAggregates);
+        $aggregateNumber = array_sum(array_slice($coreAggregates, 0, 4)) +
+            array_sum(array_slice($otherAggregates, 0, 2));
 
-// Collect additional fields
         $noOnRoll = (int)($_POST['no_on_roll'] ?? 0);
         $attendancePresent = (int)($_POST['attendance_present'] ?? 0);
         $attendanceTotal = (int)($_POST['attendance_total'] ?? 0);
@@ -126,16 +164,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_scores'])) {
         $promotionClassId = !empty($_POST['promotion_class_id']) ? (int)$_POST['promotion_class_id'] : null;
         $teacherRemark = sanitize($_POST['teacher_remark'] ?? '');
 
-// Delete existing report submission for this learner + term + teacher, then insert fresh
-        $pdo->prepare("DELETE FROM report_submissions WHERE learner_id = ? AND term_id = ? AND teacher_id = ?")
-            ->execute([$learnerId, $termId, $teacherId]);
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("DELETE FROM scores WHERE learner_id = ? AND term_id = ?")->execute([$learnerId, $termId]);
+            $scoreStmt = $pdo->prepare("INSERT INTO scores (learner_id, subject_id, term_id, class_score, exam_score, total_score, grade, remark)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            foreach ($scoreRows as [$subjectId, $clsScore, $exmScore]) {
+                $total = $clsScore + $exmScore;
+                $gradeInfo = getGradeRemark($total);
+                $scoreStmt->execute([$learnerId, $subjectId, $termId, $clsScore, $exmScore, $total, $gradeInfo['grade'], $gradeInfo['remark']]);
+            }
 
-        $stmt = $pdo->prepare("INSERT INTO report_submissions (learner_id, class_id, teacher_id, term_id, grand_total, aggregate_number, no_on_roll, attendance_present, attendance_total, conduct, interest, promotion_status, promotion_class_id, teacher_remark, status, submitted_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', NOW())");
-        $stmt->execute([$learnerId, $classId, $teacherId, $termId, $grandTotal, $aggregateNumber, $noOnRoll, $attendancePresent, $attendanceTotal, $conduct, $interest, $promotionStatus, $promotionClassId, $teacherRemark]);
+            $pdo->prepare("DELETE FROM report_submissions WHERE learner_id = ? AND term_id = ? AND teacher_id = ?")
+                ->execute([$learnerId, $termId, $teacherId]);
+            $stmt = $pdo->prepare("INSERT INTO report_submissions (learner_id, class_id, teacher_id, term_id, grand_total, aggregate_number, no_on_roll, attendance_present, attendance_total, conduct, interest, promotion_status, promotion_class_id, teacher_remark, status, submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', NOW())");
+            $stmt->execute([$learnerId, $classId, $teacherId, $termId, $grandTotal, $aggregateNumber, $noOnRoll, $attendancePresent, $attendanceTotal, $conduct, $interest, $promotionStatus, $promotionClassId, $teacherRemark]);
 
-        // Auto-calculate class positions whenever scores are saved
-        recalculateClassPositions($pdo, $classId, $termId);
+            recalculateClassPositions($pdo, $classId, $termId);
+            $pdo->commit();
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('Report save failed: ' . $e->getMessage());
+            flash('The report could not be saved. No changes were kept.', 'error');
+            redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+        }
 
         flash('Scores saved successfully.');
         redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
@@ -147,10 +200,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_report'])) {
     $learnerId = (int)($_POST['learner_id'] ?? 0);
     $termId = (int)($_POST['term_id'] ?? 0);
 
-    $pdo->prepare("UPDATE report_submissions SET status = 'submitted', submitted_at = NOW() WHERE learner_id = ? AND term_id = ? AND teacher_id = ?")
-        ->execute([$learnerId, $termId, $teacherId]);
+    try {
+        $pdo->beginTransaction();
+        $submitStmt = $pdo->prepare("UPDATE report_submissions SET status = 'submitted', submitted_at = NOW()
+            WHERE learner_id = ? AND term_id = ? AND teacher_id = ? AND status = 'draft'");
+        $submitStmt->execute([$learnerId, $termId, $teacherId]);
+        if ($submitStmt->rowCount() !== 1) {
+            $pdo->rollBack();
+            flash('Save a draft report before submitting it.', 'error');
+            redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+        }
 
-    recalculateClassPositions($pdo, $classId, $termId);
+        recalculateClassPositions($pdo, $classId, $termId);
+        $pdo->commit();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('Report submission failed: ' . $e->getMessage());
+        flash('The report could not be submitted. Try again.', 'error');
+        redirect(APP_URL . '/teacher/report_card.php?class_id=' . $classId . '&learner_id=' . $learnerId . '&term_id=' . $termId);
+    }
 
     flash('Report submitted successfully.');
     redirect(APP_URL . '/teacher/submit_report.php');
@@ -339,6 +407,7 @@ require_once __DIR__ . '/../includes/header.php';
         <hr>
         <h3>SCORES (50% / 50%) <?php if ($isEditing): ?><span class="badge badge-primary" style="font-size:10px;float:right;margin-top:3px;">EDITING</span><?php endif; ?></h3>
         <form method="POST" id="scoreForm">
+            <?= csrfField() ?>
             <input type="hidden" name="learner_id" value="<?= $learnerId ?>">
             <input type="hidden" name="term_id" value="<?= $termId ?>">
             <input type="hidden" name="class_id" value="<?= $classId ?>">
@@ -350,8 +419,8 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="form-group">
                 <label><?= sanitize($subj['subject_name']) ?></label>
                 <div class="row">
-                    <input type="number" name="subject[<?= $subj['id'] ?>][class_score]" class="cls-score" placeholder="Class (50%)" min="0" max="50" value="<?= sanitize($clsVal) ?>" oninput="calcRow(this)">
-                    <input type="number" name="subject[<?= $subj['id'] ?>][exam_score]" class="exm-score" placeholder="Exam (50%)" min="0" max="50" value="<?= sanitize($exmVal) ?>" oninput="calcRow(this)">
+                    <input type="number" name="subject[<?= $subj['id'] ?>][class_score]" class="cls-score" placeholder="Class (50%)" min="0" max="50" step="0.01" required value="<?= sanitize($clsVal) ?>" oninput="calcRow(this)">
+                    <input type="number" name="subject[<?= $subj['id'] ?>][exam_score]" class="exm-score" placeholder="Exam (50%)" min="0" max="50" step="0.01" required value="<?= sanitize($exmVal) ?>" oninput="calcRow(this)">
                 </div>
             </div>
             <?php endforeach; ?>
@@ -433,7 +502,11 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="btn-group">
                 <button type="submit" name="save_scores" class="btn btn-primary"><?= $isEditing ? 'Update Scores' : 'Save Scores' ?></button>
-                <button type="submit" name="submit_report" class="btn btn-success" onclick="return confirm('Submit this report? It can still be edited later.')">Submit Report</button>
+                <?php if (($existingReport['status'] ?? '') === 'draft'): ?>
+                    <button type="submit" name="submit_report" class="btn btn-success" onclick="return confirm('Submit this report? Any later changes will need to be submitted again.')">Submit Report</button>
+                <?php elseif (!$existingReport): ?>
+                    <p class="hint">Save scores before submitting this report.</p>
+                <?php endif; ?>
             </div>
         </form>
         <?php endif; ?>

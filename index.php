@@ -22,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && $user['is_active'] && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
@@ -59,7 +61,7 @@ $pageTitle = 'Login';
     <div class="login-box">
         <div class="school-logo">
             <img src="<?= APP_URL ?>/assets/logos/logo.jpg" alt="School Logo" style="width:110px;height:110px;object-fit:contain;border-radius:50%;border:4px solid var(--kente-gold);box-shadow:0 4px 12px rgba(0,0,0,0.15);">
-            <h2>ESSIENIMPONG M/A BASIC SCHOOL</h2>
+            <h2>Essienimpong M/A Primary &amp; KG School</h2>
             <p style="color:#666;font-size:0.85rem;">Ghana Education Service</p>
         </div>
         <h1>School LMS Login</h1>
@@ -75,6 +77,7 @@ $pageTitle = 'Login';
         <?php endif; ?>
 
         <form method="POST" action="">
+            <?= csrfField() ?>
             <div class="form-group">
                 <label class="required">Username</label>
                 <input type="text" name="username" required autofocus value="<?= sanitize($_POST['username'] ?? '') ?>">

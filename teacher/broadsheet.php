@@ -5,8 +5,8 @@ $pageTitle = 'Class Broadsheet & Summary';
 $pdo = getDB();
 $teacherId = $_SESSION['teacher_id'] ?? 0;
 
-$classId = (int)($_GET['class_id'] ?? 0);
-$termId  = (int)($_GET['term_id'] ?? 0);
+$classId = (int)($_GET['class_id'] ?? $_POST['class_id'] ?? 0);
+$termId  = (int)($_GET['term_id'] ?? $_POST['term_id'] ?? 0);
 
 $settings = $pdo->query("SELECT * FROM school_settings WHERE id = 1")->fetch();
 $teacherStmt = $pdo->prepare("SELECT * FROM teachers WHERE id = ?");
@@ -18,6 +18,11 @@ $myClasses = $pdo->prepare(
 );
 $myClasses->execute([$teacherId]);
 $classes = $myClasses->fetchAll();
+$authorizedClassIds = array_map('intval', array_column($classes, 'id'));
+if ($classId && !in_array($classId, $authorizedClassIds, true)) {
+    http_response_code(403);
+    exit('You are not authorized to access this class.');
+}
 
 $terms = $pdo->query("SELECT * FROM terms ORDER BY id")->fetchAll();
 
@@ -26,13 +31,13 @@ if (!$termId) {
     if (!$termId && !empty($terms)) $termId = $terms[0]['id'];
 }
 
-if (isset($_GET['submit_all']) && $classId && $termId) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_all']) && $classId && $termId) {
     $pdo->prepare("UPDATE report_submissions SET status = 'submitted', submitted_at = NOW() WHERE class_id = ? AND term_id = ? AND teacher_id = ? AND status = 'draft'")->execute([$classId, $termId, $teacherId]);
     flash('All draft reports submitted.');
     redirect(APP_URL . '/teacher/broadsheet.php?class_id=' . $classId . '&term_id=' . $termId);
 }
 
-if (isset($_GET['update']) && $classId && $termId) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['recalculate']) && $classId && $termId) {
     recalculateClassPositions($pdo, $classId, $termId);
     flash('Class positions recalculated.');
     redirect(APP_URL . '/teacher/broadsheet.php?class_id=' . $classId . '&term_id=' . $termId);
@@ -167,14 +172,6 @@ require_once __DIR__ . '/../includes/header.php';
             </select>
         </div>
         <?php if ($classId && $termId): ?>
-            <div class="form-group" style="min-width:auto;">
-                <label>&nbsp;</label>
-                <a href="?class_id=<?= $classId ?>&term_id=<?= $termId ?>&update=1" class="btn btn-primary btn-sm">Update / Recalculate</a>
-            </div>
-            <div class="form-group" style="min-width:auto;">
-                <label>&nbsp;</label>
-                <a href="?class_id=<?= $classId ?>&term_id=<?= $termId ?>&submit_all=1" class="btn btn-success btn-sm" onclick="return confirm('Submit ALL draft reports?')">Submit All to Headteacher</a>
-            </div>
         <?php endif; ?>
     </form>
 
@@ -237,8 +234,8 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="broadsheet-actions">
-        <a href="?class_id=<?= $classId ?>&term_id=<?= $termId ?>&update=1" class="btn btn-primary">Update / Recalculate</a>
-        <a href="?class_id=<?= $classId ?>&term_id=<?= $termId ?>&submit_all=1" class="btn btn-success" onclick="return confirm('Submit ALL draft reports?')">Submit All Reports</a>
+        <form method="POST" style="display:inline;"><?= csrfField() ?><input type="hidden" name="class_id" value="<?= $classId ?>"><input type="hidden" name="term_id" value="<?= $termId ?>"><button type="submit" name="recalculate" value="1" class="btn btn-primary">Update / Recalculate</button></form>
+        <form method="POST" style="display:inline;" data-confirm="Submit ALL draft reports?"><?= csrfField() ?><input type="hidden" name="class_id" value="<?= $classId ?>"><input type="hidden" name="term_id" value="<?= $termId ?>"><button type="submit" name="submit_all" value="1" class="btn btn-success">Submit All Reports</button></form>
         <button onclick="window.print()" class="btn btn-dark">Print Broadsheet</button>
     </div>
 

@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please fill all required fields.';
     } elseif ($password !== $confirm) {
         $error = 'Passwords do not match.';
-    } elseif (strlen($password) < 6) {
-        $error = 'Password must be at least 6 characters.';
+    } elseif (strlen($password) < 12) {
+        $error = 'Password must be at least 12 characters.';
     } elseif (!in_array($securityQuestion, getSecurityQuestions())) {
         $error = 'Please select a valid security question.';
     } elseif ($securityAnswer === '') {
@@ -51,15 +51,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($check2->fetch()) {
                 $error = 'Staff ID already registered.';
             } else {
-                $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
-
                 try {
+                    $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
                     $pdo->beginTransaction();
 
                     $hash = password_hash($password, PASSWORD_DEFAULT);
                     $secHash = password_hash(strtolower($securityAnswer), PASSWORD_DEFAULT);
-                    $stmt = $pdo->prepare("INSERT INTO users (username, password, password_plain, role, full_name, email, phone, security_question, security_answer) VALUES (?, ?, ?, 'teacher', ?, ?, ?, ?, ?)");
-                    $stmt->execute([$username, $hash, $password, $full_name, $email, $phone, $securityQuestion, $secHash]);
+                    $stmt = $pdo->prepare("INSERT INTO users (username, password, role, full_name, email, phone, security_question, security_answer) VALUES (?, ?, 'teacher', ?, ?, ?, ?, ?)");
+                    $stmt->execute([$username, $hash, $full_name, $email, $phone, $securityQuestion, $secHash]);
                     $userId = $pdo->lastInsertId();
 
                     $stmt2 = $pdo->prepare("INSERT INTO teachers
@@ -72,9 +71,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $pdo->commit();
                     redirect(APP_URL . '/index.php?registered=1');
-                } catch (Exception $e) {
-                    $pdo->rollBack();
-                    $error = 'Registration failed: ' . $e->getMessage();
+                } catch (PDOException $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    error_log('Teacher registration database error: ' . $e->getMessage());
+                    $error = 'Registration could not be completed. Check your details and try again.';
+                } catch (RuntimeException $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    error_log('Teacher registration failed: ' . $e->getMessage());
+                    $error = 'Registration failed. Check your details and try again.';
                 }
             }
         }
@@ -105,6 +109,7 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
         <?php endif; ?>
 
         <form method="POST" enctype="multipart/form-data">
+            <?= csrfField() ?>
             <div class="form-grid">
                 <div class="form-group">
                     <label class="required">Passport Picture</label>
@@ -195,11 +200,11 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
                 </div>
                 <div class="form-group">
                     <label class="required">Password</label>
-                    <input type="password" name="password" required minlength="6">
+                    <input type="password" name="password" required minlength="12">
                 </div>
                 <div class="form-group">
                     <label class="required">Confirm Password</label>
-                    <input type="password" name="confirm_password" required minlength="6">
+                    <input type="password" name="confirm_password" required minlength="12">
                 </div>
             </div>
 
@@ -216,7 +221,7 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
                 </div>
                 <div class="form-group">
                     <label class="required">Your Answer</label>
-                    <input type="text" name="security_answer" required value="<?= sanitize($_POST['security_answer'] ?? '') ?>" autocomplete="off">
+                    <input type="text" name="security_answer" required autocomplete="off">
                     <div class="hint">Answer is case-insensitive.</div>
                 </div>
             </div>
@@ -227,6 +232,6 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
         </form>
     </div>
 </div>
-<script src="<?= APP_URL ?>/assets/js/app.js"></script>
+<script src="<?= APP_URL ?>/js/app.js"></script>
 </body>
 </html>
