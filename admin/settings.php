@@ -33,6 +33,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="card settings-card" style="max-width:700px;">
     <form method="POST">
+        <?= csrfField() ?>
         <div class="form-group">
             <label>School Name</label>
             <input type="text" name="school_name" value="<?= sanitize($settings['school_name'] ?? '') ?>">

@@ -59,7 +59,7 @@ $pageTitle = 'Login';
     <div class="login-box">
         <div class="school-logo">
             <img src="<?= APP_URL ?>/assets/logos/logo.jpg" alt="School Logo" style="width:110px;height:110px;object-fit:contain;border-radius:50%;border:4px solid var(--kente-gold);box-shadow:0 4px 12px rgba(0,0,0,0.15);">
-            <h2>Essienimpong M/A Primary &amp; KG School</h2>
+            <h2>ESSIENIMPONG M/A BASIC SCHOOL</h2>
             <p style="color:#666;font-size:0.85rem;">Ghana Education Service</p>
         </div>
         <h1>School LMS Login</h1>

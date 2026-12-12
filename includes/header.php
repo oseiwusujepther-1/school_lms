@@ -17,7 +17,7 @@ $currentRole = $_SESSION['role'] ?? '';
     <nav class="navbar">
         <div class="nav-brand">
             <img src="<?= APP_URL ?>/assets/logos/logo.jpg" alt="School Logo" class="logo-icon" style="width:36px;height:36px;object-fit:contain;border-radius:50%;">
-            <span>School LMS</span>
+            <span>ESS. M/A BASIC LMS</span>
         </div>
         <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">☰</button>
         <ul class="nav-menu" id="navMenu">
