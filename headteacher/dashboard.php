@@ -81,8 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_weekly'])) {
 }
 
 // Delete action
-if (isset($_POST['del_week'])) {
-    $delId = (int)$_POST['del_week'];
+if (isset($_GET['del_week'])) {
+    $delId = (int)$_GET['del_week'];
     $pdo->prepare("DELETE FROM weekly_enrollment WHERE id = ?")->execute([$delId]);
     $enrollMsg = 'Weekly enrollment deleted.';
     $enrollMsgType = 'success';
@@ -215,8 +215,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_matron'])) {
 }
 
 // Delete matron record
-if (isset($_POST['del_matron'])) {
-    $delId = (int)$_POST['del_matron'];
+if (isset($_GET['del_matron'])) {
+    $delId = (int)$_GET['del_matron'];
     $pdo->prepare("DELETE FROM matron_records WHERE id = ?")->execute([$delId]);
     $matronMsg = 'Matron record deleted.';
     $matronMsgType = 'success';
@@ -328,10 +328,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <td><?= $r['submitted_at'] ? date('d/m/Y H:i', strtotime($r['submitted_at'])) : '-' ?></td>
                         <td>
                             <a href="<?= APP_URL ?>/admin/view_report.php?id=<?= $r['id'] ?>" class="btn btn-sm btn-secondary">View</a>
-                            <form method="POST" action="<?= APP_URL ?>/headteacher/reports.php" style="display:inline;" data-confirm="Approve this report?">
-                                <?= csrfField() ?>
-                                <button type="submit" name="approve" value="<?= $r['id'] ?>" class="btn btn-sm btn-success">Approve</button>
-                            </form>
+                            <a href="<?= APP_URL ?>/headteacher/reports.php?approve=<?= $r['id'] ?>" class="btn btn-sm btn-success" onclick="return confirm('Approve this report?')">Approve</a>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -395,7 +392,6 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <form method="POST" action="">
-        <?= csrfField() ?>
         <div class="form-grid">
             <div class="form-group">
                 <label class="required">Term</label>
@@ -490,7 +486,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= (int)$w['dropout_girls'] ?></td>
                     <td><strong><?= $dropTotal ?></strong></td>
                     <td><strong style="color:#008000;"><?= $grand ?></strong></td>
-                    <td><form method="POST" style="display:inline;" data-confirm="Delete this weekly record?"><?= csrfField() ?><button type="submit" name="del_week" value="<?= $w['id'] ?>" class="btn btn-sm btn-danger">Delete</button></form></td>
+                    <td><a href="?del_week=<?= $w['id'] ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this weekly record?')">Delete</a></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>
@@ -540,7 +536,6 @@ require_once __DIR__ . '/../includes/header.php';
     </p>
 
 <form method="POST" action="">
-        <?= csrfField() ?>
         <input type="hidden" name="att_term" value="<?= sanitize($attTerm) ?>">
         <input type="hidden" name="att_year" value="<?= sanitize($attYear) ?>">
         <input type="hidden" name="week_ref" value="<?= sanitize($weekRef) ?>">
@@ -628,7 +623,6 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 
     <form method="POST" action="">
-        <?= csrfField() ?>
         <div class="form-grid">
             <div class="form-group">
                 <label class="required">Date</label>
@@ -695,7 +689,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td><?= sanitize($mr['meal_type']) ?></td>
                     <td><?= sanitize($mr['food_type']) ?></td>
                     <td><?= (int)$mr['portions'] ?></td>
-                    <td><form method="POST" style="display:inline;" data-confirm="Delete this feeding record?"><?= csrfField() ?><button type="submit" name="del_matron" value="<?= $mr['id'] ?>" class="btn btn-sm btn-danger">Delete</button></form></td>
+                    <td><a href="?del_matron=<?= $mr['id'] ?>" class="btn btn-sm btn-danger" data-confirm="Delete this feeding record?">Delete</a></td>
                 </tr>
             <?php endforeach; endif; ?>
             </tbody>
@@ -760,4 +754,3 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
-

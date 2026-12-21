@@ -31,10 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($staff_id) || empty($full_name) || empty($sex) || empty($username) || empty($password)) {
         $error = 'Please fill all required fields.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Please enter a valid email address.';
     } elseif ($password !== $confirm) {
         $error = 'Passwords do not match.';
-    } elseif (strlen($password) < 12) {
-        $error = 'Password must be at least 12 characters.';
+    } elseif (strlen($password) < 6) {
+        $error = 'Password must be at least 6 characters.';
     } elseif (!in_array($securityQuestion, getSecurityQuestions())) {
         $error = 'Please select a valid security question.';
     } elseif ($securityAnswer === '') {
@@ -51,14 +53,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($check2->fetch()) {
                 $error = 'Staff ID already registered.';
             } else {
+                $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
+
                 try {
-                    $photo = uploadFile($_FILES['passport_photo'] ?? null, 'photos');
                     $pdo->beginTransaction();
 
                     $hash = password_hash($password, PASSWORD_DEFAULT);
                     $secHash = password_hash(strtolower($securityAnswer), PASSWORD_DEFAULT);
-                    $stmt = $pdo->prepare("INSERT INTO users (username, password, role, full_name, email, phone, security_question, security_answer) VALUES (?, ?, 'teacher', ?, ?, ?, ?, ?)");
-                    $stmt->execute([$username, $hash, $full_name, $email, $phone, $securityQuestion, $secHash]);
+                    $verificationCode = (string)random_int(100000, 999999);
+                    $verificationExpiresAt = gmdate('Y-m-d H:i:s', time() + 600);
+                    $stmt = $pdo->prepare("INSERT INTO users
+                        (username, password, password_plain, role, full_name, email, phone, security_question, security_answer,
+                         email_verified, email_verification_code_hash, email_verification_expires_at, email_verification_attempts, email_verification_sent_at)
+                        VALUES (?, ?, ?, 'teacher', ?, ?, ?, ?, ?, 0, ?, ?, 0, UTC_TIMESTAMP())");
+                    $stmt->execute([
+                        $username, $hash, $password, $full_name, $email, $phone, $securityQuestion, $secHash,
+                        password_hash($verificationCode, PASSWORD_DEFAULT), $verificationExpiresAt
+                    ]);
                     $userId = $pdo->lastInsertId();
 
                     $stmt2 = $pdo->prepare("INSERT INTO teachers
@@ -70,15 +81,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
 
                     $pdo->commit();
-                    redirect(APP_URL . '/index.php?registered=1');
-                } catch (PDOException $e) {
+
+                    $_SESSION['pending_teacher_username'] = $username;
+                    if (sendTeacherVerificationCode($email, $verificationCode)) {
+                        $_SESSION['teacher_verification_notice'] = [
+                            'message' => 'Registration complete. Enter the verification code sent to your email.',
+                            'type' => 'success'
+                        ];
+                    } else {
+                        $_SESSION['teacher_verification_notice'] = [
+                            'message' => 'Your account was created, but the verification email could not be sent. Check the email settings and request another code below.',
+                            'type' => 'error'
+                        ];
+                    }
+                    redirect(APP_URL . '/verify_email.php');
+                } catch (Exception $e) {
                     if ($pdo->inTransaction()) $pdo->rollBack();
-                    error_log('Teacher registration database error: ' . $e->getMessage());
-                    $error = 'Registration could not be completed. Check your details and try again.';
-                } catch (RuntimeException $e) {
-                    if ($pdo->inTransaction()) $pdo->rollBack();
-                    error_log('Teacher registration failed: ' . $e->getMessage());
-                    $error = 'Registration failed. Check your details and try again.';
+                    $error = 'Registration failed: ' . $e->getMessage();
                 }
             }
         }
@@ -102,14 +121,13 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
 <div class="main-content" style="max-width:900px; margin:2rem auto; position:relative; z-index:2;">
     <div class="card">
         <h2>Teachers Registration Form</h2>
-        <p style="margin-bottom:1rem;color:#666;">Fill in your details. After registration, an administrator will approve your account before you can login.</p>
+        <p style="margin-bottom:1rem;color:#666;">Fill in your details and verify the code sent to your email. An administrator must approve your account before you can log in.</p>
 
         <?php if ($error): ?>
             <div class="flash-message flash-error"><?= sanitize($error) ?></div>
         <?php endif; ?>
 
         <form method="POST" enctype="multipart/form-data">
-            <?= csrfField() ?>
             <div class="form-grid">
                 <div class="form-group">
                     <label class="required">Passport Picture</label>
@@ -178,8 +196,8 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
                     <input type="text" name="bank_branch" value="<?= sanitize($_POST['bank_branch'] ?? '') ?>">
                 </div>
                 <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" name="email" value="<?= sanitize($_POST['email'] ?? '') ?>">
+                    <label class="required">Email</label>
+                    <input type="email" name="email" required value="<?= sanitize($_POST['email'] ?? '') ?>">
                 </div>
                 <div class="form-group">
                     <label>Phone Number</label>
@@ -200,11 +218,11 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
                 </div>
                 <div class="form-group">
                     <label class="required">Password</label>
-                    <input type="password" name="password" required minlength="12">
+                    <input type="password" name="password" required minlength="6">
                 </div>
                 <div class="form-group">
                     <label class="required">Confirm Password</label>
-                    <input type="password" name="confirm_password" required minlength="12">
+                    <input type="password" name="confirm_password" required minlength="6">
                 </div>
             </div>
 
@@ -221,7 +239,7 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
                 </div>
                 <div class="form-group">
                     <label class="required">Your Answer</label>
-                    <input type="text" name="security_answer" required autocomplete="off">
+                    <input type="text" name="security_answer" required value="<?= sanitize($_POST['security_answer'] ?? '') ?>" autocomplete="off">
                     <div class="hint">Answer is case-insensitive.</div>
                 </div>
             </div>
@@ -232,6 +250,6 @@ $classes = $pdo->query("SELECT class_name FROM classes ORDER BY id")->fetchAll(P
         </form>
     </div>
 </div>
-<script src="<?= APP_URL ?>/js/app.js"></script>
+<script src="<?= APP_URL ?>/assets/js/app.js"></script>
 </body>
 </html>

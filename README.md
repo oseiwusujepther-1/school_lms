@@ -15,9 +15,10 @@ School LMS is a PHP and MySQL application for managing school users, classes, le
    - `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`
    - `APP_ENV=development`
    - `APP_URL`, if the app is not served from the detected local URL
+   - `MAIL_FROM`, a valid sender address; configure PHP's mail transport to deliver outbound email
 3. Configure the web server's document root to this project and open `APP_URL` in a browser.
 4. Create the first administrator and headteacher accounts through a trusted, private provisioning process. Store passwords only as `password_hash()` hashes; do not use default credentials or expose a provisioning script over the web.
-5. Register teachers through the registration page, then approve their accounts from the administrator interface.
+5. Register teachers through the registration page. Teachers must verify the emailed code before they can log in, then an administrator can approve their accounts. For an existing database, apply [`_add_email_verification.sql`](_add_email_verification.sql) once before deploying this version.
 
 Before entering reports, configure the school's academic terms and subjects in the `terms` and `subjects` tables; the application currently has no screens for managing those records.
 
