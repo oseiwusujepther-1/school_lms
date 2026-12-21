@@ -64,8 +64,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_reset'])) {
 
         if (empty($errors)) {
             $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
-            $update = $pdo->prepare("UPDATE users SET password = ?, password_plain = ? WHERE id = ?");
-            $update->execute([$hashed, $newPassword, $user['id']]);
+            $update = $pdo->prepare("UPDATE users SET             password = ? WHERE id = ?");
+            $update->execute([$hashed,  $user['id']]);
             unset($_SESSION['reset_user_id']);
             $success = true;
             $resetUser = $user;

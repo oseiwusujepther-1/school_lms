@@ -24,6 +24,14 @@ DB_PASS=your-database-password
 3. Create a separate runtime database user with only the permissions required by the app.
 4. Do not expose MySQL publicly.
 
+## InfinityFree (no Docker)
+
+1. Create a MySQL database in the InfinityFree panel and import `database.sql` with phpMyAdmin.
+2. Upload all files to `htdocs` (FTP or file manager).
+3. On the server, copy `includes/config.local.example.php` to `includes/config.local.php` and fill in your database details and `APP_URL` (HTTPS).
+4. Create the first admin account privately, then delete the `_add_*.php` scripts.
+5. `.htaccess` already blocks scripts, SQL files and PHP execution in uploads.
+
 ## Docker deployment
 
 Build and run the application image:

@@ -1,4 +1,9 @@
 <?php
+// Optional per-host settings for hosts without environment variables (e.g. InfinityFree)
+if (is_file(__DIR__ . '/config.local.php')) {
+    require __DIR__ . '/config.local.php';
+}
+
 // Database configuration
 define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
 define('DB_USER', getenv('DB_USER') !== false ? getenv('DB_USER') : 'root');
@@ -76,7 +81,9 @@ function getDB() {
                 PDO::ATTR_EMULATE_PREPARES => false
             ]);
         } catch (PDOException $e) {
-            die("Database connection failed: " . $e->getMessage());
+            error_log('Database connection failed: ' . $e->getMessage());
+            http_response_code(500);
+            die(APP_ENV === 'production' ? 'Service temporarily unavailable.' : 'Database connection failed: ' . $e->getMessage());
         }
     }
     return $pdo;

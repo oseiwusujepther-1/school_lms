@@ -63,11 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $verificationCode = (string)random_int(100000, 999999);
                     $verificationExpiresAt = gmdate('Y-m-d H:i:s', time() + 600);
                     $stmt = $pdo->prepare("INSERT INTO users
-                        (username, password, password_plain, role, full_name, email, phone, security_question, security_answer,
+                        (username, password, role, full_name, email, phone, security_question, security_answer,
                          email_verified, email_verification_code_hash, email_verification_expires_at, email_verification_attempts, email_verification_sent_at)
-                        VALUES (?, ?, ?, 'teacher', ?, ?, ?, ?, ?, 0, ?, ?, 0, UTC_TIMESTAMP())");
+                        VALUES (?, ?, 'teacher', ?, ?, ?, ?, ?, 0, ?, ?, 0, UTC_TIMESTAMP())");
                     $stmt->execute([
-                        $username, $hash, $password, $full_name, $email, $phone, $securityQuestion, $secHash,
+                                                $username, $hash, $full_name, $email, $phone, $securityQuestion, $secHash,
                         password_hash($verificationCode, PASSWORD_DEFAULT), $verificationExpiresAt
                     ]);
                     $userId = $pdo->lastInsertId();

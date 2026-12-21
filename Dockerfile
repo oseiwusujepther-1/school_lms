@@ -7,7 +7,8 @@ RUN a2enmod rewrite headers
 COPY apache/production.conf /etc/apache2/sites-available/000-default.conf
 COPY . /var/www/html/
 
-RUN chown -R www-data:www-data /var/www/html/assets/uploads \
+RUN mkdir -p /var/www/html/assets/uploads/photos /var/www/html/assets/uploads/logos \
+    && chown -R www-data:www-data /var/www/html/assets/uploads \
     && chmod -R 0750 /var/www/html/assets/uploads
 
 EXPOSE 80

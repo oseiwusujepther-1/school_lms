@@ -1,6 +1,6 @@
 Options -Indexes
 
-<FilesMatch "^(?:\.env(?:\..*)?|database\.sql)$">
+<FilesMatch "^(?:\.env(?:\..*)?|_add_.*\.php|.*\.sql|.*\.md|Dockerfile|docker-compose\.yml|config\.local(?:\.example)?\.php)$">
     Require all denied
 </FilesMatch>
 

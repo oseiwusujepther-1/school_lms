@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
-        $update = $pdo->prepare("UPDATE users SET password = ?, password_plain = ? WHERE id = ?");
-        $update->execute([$hashed, $newPassword, $_SESSION['user_id']]);
+        $update = $pdo->prepare("UPDATE users SET         password = ? WHERE id = ?");
+                $update->execute([$hashed,  $_SESSION['user_id']]);
         flash('Your password has been changed successfully.');
         redirect(APP_URL . '/change_password.php');
     }

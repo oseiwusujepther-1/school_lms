@@ -10,7 +10,6 @@ CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    password_plain VARCHAR(255) DEFAULT NULL,
     role ENUM('admin', 'headteacher', 'teacher') NOT NULL,
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(100),
