@@ -1,9 +1,10 @@
 <?php
 // Database configuration
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'school_lms');
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_USER', getenv('DB_USER') !== false ? getenv('DB_USER') : 'root');
+define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
+define('DB_NAME', getenv('DB_NAME') ?: 'school_lms');
+define('APP_ENV', getenv('APP_ENV') ?: 'development');
 
 // App settings
 define('APP_NAME', 'School LMS');
@@ -27,10 +28,32 @@ function detectAppBasePath() {
     return '';
 }
 
-$scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $basePath = detectAppBasePath();
-define('APP_URL', $scheme . '://' . $host . $basePath);
+$configuredAppUrl = getenv('APP_URL');
+if ($configuredAppUrl === false || $configuredAppUrl === '') {
+    if (APP_ENV === 'production') {
+        error_log('APP_URL must be configured in production.');
+        http_response_code(500);
+        exit('Application configuration is incomplete.');
+    }
+
+    $scheme = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    if (!preg_match('/\A[a-z0-9.-]+(?::[0-9]{1,5})?\z/i', $host)) {
+        $host = 'localhost';
+    }
+    $configuredAppUrl = $scheme . '://' . $host . $basePath;
+}
+
+$parsedAppUrl = parse_url($configuredAppUrl);
+if ($parsedAppUrl === false || empty($parsedAppUrl['scheme']) || empty($parsedAppUrl['host']) ||
+    !in_array(strtolower($parsedAppUrl['scheme']), ['http', 'https'], true) ||
+    isset($parsedAppUrl['user']) || isset($parsedAppUrl['pass']) || isset($parsedAppUrl['query']) || isset($parsedAppUrl['fragment'])) {
+    error_log('APP_URL must be an absolute http or https URL without credentials, query, or fragment.');
+    http_response_code(500);
+    exit('Application configuration is incomplete.');
+}
+define('APP_URL', rtrim($configuredAppUrl, '/'));
 
 define('UPLOAD_PATH', __DIR__ . '/../assets/uploads/');
 define('PHOTO_PATH', UPLOAD_PATH . 'photos/');
